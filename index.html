@@ -268,8 +268,8 @@ const CONFIG = {
   SALE: { cat:"Акция тестеры −50%", old:{67:7,40:5,50:6},
     groups:{67:"Тестеры 67 мл (Luxe Collection)",40:"Тестеры 40 мл (Champions Cup)",50:"Флаконы 50 мл с мешочком"} },
   // Narcotique Rose 50 мл, суперстойкость: скидка −50%, цена из таблицы (5,5 $), старая цена OLD. Условия как у акции: в заказе от 120 $
-  NARCO: [ { cat:"Narcotique Rose 50 мл −50%", old:11, title:"Narcotique Rose 50 мл" },
-           { cat:"Narcotique Rose 100 мл — акция", old:14, title:"Narcotique Rose 100 мл" } ],
+  NARCO: [ { cat:"Narcotique Rose 100 мл — акция", old:14, title:"Narcotique Rose 100 мл" },
+           { cat:"Narcotique Rose 50 мл −50%", old:11, title:"Narcotique Rose 50 мл" } ],
   // Акция «СПА у тебя дома»: к заказу от MIN $ — подарок на выбор. Время — по Красноярску (UTC+7).
   // До START в мини-аппе висит анонс «стартует завтра», с START до END — подарок выбирается в корзине, после END акция исчезает.
   SPA: { start:"2026-10-28T00:00:00+07:00", end:"2026-10-31T00:00:00+07:00", min:120, endTxt:"пятницы, 30 октября", startTxt:"Со среды, 28 октября",
@@ -327,7 +327,7 @@ async function load(){
     }catch(e){ ITEMS = norm(store.get("catalog",DEMO)); toast(ITEMS.length?"Нет связи, показан сохранённый каталог":"Не удалось загрузить каталог. Проверьте интернет"); }
   } else ITEMS = norm(DEMO);
   CATS = ["Главная", ...new Set(ITEMS.map(x=>x.cat))];
-  const top=["АД","Евро",...CONFIG.NARCO.map(n=>n.cat),CONFIG.SALE.cat].filter(c=>CATS.includes(c));
+  const top=[...CONFIG.NARCO.map(n=>n.cat),"Narcotique Rose 25 мл","АД","Евро",CONFIG.SALE.cat].filter(c=>CATS.includes(c));
   CATS = ["Главная", ...top, ...CATS.filter(c=>c!=="Главная"&&!top.includes(c))];
   render();
   loadMe();
