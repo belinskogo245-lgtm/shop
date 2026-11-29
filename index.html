@@ -215,7 +215,8 @@ nav.bar svg{width:26px;height:26px}
 .inv .stats div{background:var(--bg);border-radius:12px;padding:8px 4px;font-size:12px;color:var(--muted)}
 .inv .stats b{display:block;font-size:20px;color:var(--fg)}
 .big.alt{background:var(--accent-soft);color:var(--accent)}
-.ph,.name{cursor:pointer}
+.ph,.name,.drift-ref{cursor:pointer}
+.drift-ref{font-size:12px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
 .ph .more-ph{position:absolute;right:6px;bottom:6px;font-size:11px;background:var(--bg);color:var(--muted);padding:2px 6px;border-radius:8px}
 .pd{max-height:92vh;overflow-y:auto}
 .gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;margin:0 -2px 8px;scrollbar-width:none}
@@ -255,6 +256,7 @@ const CONFIG = {
   SURCHARGE_TESTER: 1.8,             // наценка ниже опта на тестеры 25/30/35/40 мл, $ за шт.
   SURCHARGE_OTHER: 5,                // наценка ниже опта на остальное, $ за шт.
   PAGE: 60,
+  DRIFT: { cat:"Автомобильные ароматизаторы", rub:130 },
   // Акция 62 мл: цена в $ зависит от общего числа флаконов 62 мл в корзине (можно разные ароматы)
   PROMO: { cat:"Акция 62 мл", tiers:[ {from:100,price:3}, {from:50,price:3.5}, {from:10,price:4.5}, {from:1,price:5.5} ] },
   // Акция на крафт 40 мл: в названии товара «(крафт)»; от FROM шт крафта в корзине (можно разные ароматы) — PRICE $ за шт
@@ -327,7 +329,7 @@ async function load(){
     }catch(e){ ITEMS = norm(store.get("catalog",DEMO)); toast(ITEMS.length?"Нет связи, показан сохранённый каталог":"Не удалось загрузить каталог. Проверьте интернет"); }
   } else ITEMS = norm(DEMO);
   CATS = ["Главная", ...new Set(ITEMS.map(x=>x.cat))];
-  const top=[...CONFIG.NARCO.map(n=>n.cat),"Narcotique Rose 25 мл","АД","Евро",CONFIG.SALE.cat].filter(c=>CATS.includes(c));
+  const top=[CONFIG.DRIFT.cat,...CONFIG.NARCO.map(n=>n.cat),"Narcotique Rose 25 мл","АД","Евро",CONFIG.SALE.cat].filter(c=>CATS.includes(c));
   CATS = ["Главная", ...top, ...CATS.filter(c=>c!=="Главная"&&!top.includes(c))];
   render();
   loadMe();
@@ -472,6 +474,7 @@ function lampSheet(){
     if(e.target===sh||e.target.closest("[data-close]")) sh.remove(); });
 }
 const priceNum = it=>(isKraft(it)||isM15(it))?unitPrice(it):isPromo(it)?tierOf(Math.max(1,promoQty())).price:it.price;
+const isDrift = it=>it.cat===CONFIG.DRIFT.cat;
 const isPromo = it=>it.cat===CONFIG.PROMO.cat;
 const tierOf = q=>CONFIG.PROMO.tiers.find(t=>q>=t.from) || CONFIG.PROMO.tiers[CONFIG.PROMO.tiers.length-1];
 const nextTier = q=>CONFIG.PROMO.tiers.slice().reverse().find(t=>t.from>q);
@@ -480,7 +483,7 @@ const isKraft = it=>it.cat===CONFIG.KRAFT.cat && /крафт/i.test(it.name);
 const kraftQty = ()=>Object.entries(S.cart).reduce((s,[id,n])=>{const it=ITEMS.find(x=>String(x.id)===id);return s+(it&&isKraft(it)?n:0)},0);
 const isM15 = it=>it.cat===CONFIG.MINI.cat && /^15[,.]5/.test(String(it.vol).replace(/\s/g,""));
 const m15Qty = ()=>Object.entries(S.cart).reduce((s,[id,n])=>{const it=ITEMS.find(x=>String(x.id)===id);return s+(it&&isM15(it)?n:0)},0);
-const unitPrice = (it,kq,mq)=>isKraft(it)&&(kq??kraftQty())>=CONFIG.KRAFT.from?CONFIG.KRAFT.price:isM15(it)&&(mq??m15Qty())>=CONFIG.M15.from?CONFIG.M15.price:it.price;
+const unitPrice = (it,kq,mq)=>isDrift(it)?(S.rate?CONFIG.DRIFT.rub/S.rate:it.price):isKraft(it)&&(kq??kraftQty())>=CONFIG.KRAFT.from?CONFIG.KRAFT.price:isM15(it)&&(mq??m15Qty())>=CONFIG.M15.from?CONFIG.M15.price:it.price;
 const narcoOf = cat=>CONFIG.NARCO.find(n=>n.cat===cat);
 const isNarco = it=>!!narcoOf(it.cat);
 const salePct = it=>{ const o=saleOld(it); return o?Math.round(100-100*it.price/o):50; };
@@ -512,7 +515,7 @@ function kraftBox(){
     <div class="tiers"><div class="${q&&!ok?"on":""}">1–${CONFIG.KRAFT.from-1} шт<b>5 $</b></div><div class="${ok?"on":""}">от ${CONFIG.KRAFT.from} шт<b>${money(CONFIG.KRAFT.price)}</b></div></div>
     <div style="margin-top:8px">${ok?`У вас ${q} шт крафта — цена ${money(CONFIG.KRAFT.price)} за штуку.`:q?`У вас ${q} шт. Добавьте ещё ${CONFIG.KRAFT.from-q} шт крафта — и будет ${money(CONFIG.KRAFT.price)} за штуку.`:`Возьмите от ${CONFIG.KRAFT.from} крафтовых тестеров (ароматы можно смешивать) — ${money(CONFIG.KRAFT.price)} за штуку.`}</div></div>`;
 }
-const priceTxt = it=>(isKraft(it)||isM15(it))?money(unitPrice(it)):isPromo(it)?money(tierOf(Math.max(1,promoQty())).price):money(it.price);
+const priceTxt = it=>isDrift(it)?rub(CONFIG.DRIFT.rub):(isKraft(it)||isM15(it))?money(unitPrice(it)):isPromo(it)?money(tierOf(Math.max(1,promoQty())).price):money(it.price);
 function promoBox(){
   const q=promoQty(), cur=tierOf(Math.max(1,q)), nx=nextTier(q);
   return `<div class="promo"><b>Акция 62 мл — чем больше берёте, тем дешевле</b>
@@ -597,8 +600,9 @@ function brandOf(name){
 function filtered(){
   const q = S.q.trim().toLowerCase();
   let a = ITEMS.filter(x=>(S.cat==="Главная"||x.cat===S.cat) && (!S.inStock||x.stock) && (!q||x.name.toLowerCase().includes(q)||String(x.id)===q));
-  if (S.sort==="asc") a=[...a].sort((x,y)=>x.price-y.price);
-  if (S.sort==="desc") a=[...a].sort((x,y)=>y.price-x.price);
+  const sortPrice = it=>isDrift(it)?unitPrice(it):it.price;
+  if (S.sort==="asc") a=[...a].sort((x,y)=>sortPrice(x)-sortPrice(y));
+  if (S.sort==="desc") a=[...a].sort((x,y)=>sortPrice(y)-sortPrice(x));
   /* Тестеры: по умолчанию по алфавиту БРЕНДА (YSL = Yves Saint Laurent, Bleu de Chanel = Chanel…); у мини-тестеров — внутри своего объёма */
   if (!S.sort && (/тестер/i.test(S.cat) || S.cat===CONFIG.PROMO.cat || S.cat===CONFIG.SALE.cat)) {
     const cmp = (p,q)=>p.localeCompare(q,"ru",{sensitivity:"base",numeric:true});
@@ -625,11 +629,12 @@ function viewHome(){
     <button class="iconbtn" id="filt" aria-label="Фильтр" aria-pressed="${S.inStock||!!S.sort}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M6 12h12M10 18h4"/></svg></button></div>
   <div class="tabs" role="tablist">${CATS.map(c=>`<button class="tab" role="tab" data-cat="${esc(c)}" aria-selected="${c===S.cat}">${esc(c)}</button>`).join("")}</div>
   ${S.cat==="Главная"?lampBanner()+spaBanner():""}${S.cat===CONFIG.PROMO.cat?promoBox():""}${S.cat===CONFIG.KRAFT.cat?kraftBox():""}${narcoOf(S.cat)?narcoBox():""}${S.cat===CONFIG.SALE.cat?saleBox():S.cat==="Главная"&&ITEMS.some(isSale)?saleBox(true):""}${S.cat===CONFIG.MINI.cat?m15Box():S.cat==="Главная"&&ITEMS.some(isM15)?m15Box(true):""}
+  ${S.cat===CONFIG.DRIFT.cat?`<div class="promo"><span class="big-t">Суперстойкость</span><div>Подвесные автоароматизаторы DRIFT · ${rub(CONFIG.DRIFT.rub)} за штуку в оптовом заказе</div></div>`:""}
   <div class="meta"><span>Товаров: ${a.length}</span><span>Опт от ${CONFIG.MIN_WHOLESALE} $</span></div>
   ${a.length?`<div class="grid">${part.map((it,i)=>`${volHead(it,part[i-1])}
     <div class="item"><div class="ph" data-open="${it.id}">${thumb(it)}${volBadge(it)}${it.imgs.length>1?`<span class="more-ph">${it.imgs.length} фото</span>`:""}</div>
-      <div class="price">${priceTxt(it)}</div>${S.rate?`<div class="rub">${rubTxt(priceNum(it))}</div>`:""}${isPromo(it)?`<div class="ptag">от 100 шт — ${money(CONFIG.PROMO.tiers[0].price)}</div>`:isSale(it)?saleTag(it):isKraft(it)?kraftTag():isM15(it)?m15Tag():""}<div class="art">арт. ${it.id}</div>
-      <div class="name" data-open="${it.id}">${esc(it.name)}</div>${addBtn(it)}</div>`).join("")}</div>
+      <div class="price">${priceTxt(it)}</div>${S.rate&&!isDrift(it)?`<div class="rub">${rubTxt(priceNum(it))}</div>`:""}${isPromo(it)?`<div class="ptag">от 100 шт — ${money(CONFIG.PROMO.tiers[0].price)}</div>`:isSale(it)?saleTag(it):isKraft(it)?kraftTag():isM15(it)?m15Tag():""}<div class="art">арт. ${it.id}</div>
+      <div class="name" data-open="${it.id}">${esc(it.name)}</div>${isDrift(it)?`<div class="drift-ref" data-open="${it.id}">${esc(it.desc.split("\n")[0])}</div>`:""}${addBtn(it)}</div>`).join("")}</div>
     ${a.length>S.shown?`<button class="more" id="more">Показать ещё ${Math.min(CONFIG.PAGE,a.length-S.shown)}</button>`:""}`
    :`<div class="empty">Ничего не нашлось. Попробуйте другое название или уберите фильтр.</div>`}
   <div class="foot">${CONFIG.API_URL?"":"Демо-режим: показана часть каталога"}</div>`;
@@ -641,7 +646,7 @@ function calc(){
   const mq = usd.reduce((s,l)=>s+(isM15(l.it)?l.n:0),0);
   const base = usd.reduce((s,l)=>s+unitPrice(l.it,kq,mq)*l.n,0);
   const opt = base>=CONFIG.MIN_WHOLESALE;
-  const extra = opt?0:usd.reduce((s,l)=>s+(isSale(l.it)?0:isTester(l.it)?CONFIG.SURCHARGE_TESTER:CONFIG.SURCHARGE_OTHER)*l.n,0);
+  const extra = opt?0:usd.reduce((s,l)=>s+(isSale(l.it)||isDrift(l.it)?0:isTester(l.it)?CONFIG.SURCHARGE_TESTER:CONFIG.SURCHARGE_OTHER)*l.n,0);
   const qty = lines.reduce((s,l)=>s+l.n,0);
   const qtyRub = rubL.reduce((s,l)=>s+l.n,0), rubUnit = qtyRub?tierOf(qtyRub).price:0;
   const totalRub = qtyRub*rubUnit;
@@ -649,10 +654,18 @@ function calc(){
   const disc = 0;
   const bonusBal = S.me&&S.me.bonus>0 ? S.me.bonus : 0;
   const bonus = S.useBonus&&bonusBal ? Math.round(Math.min(bonusBal,gross)*100)/100 : 0;
-  const sq = lines.reduce((s,l)=>s+(isSale(l.it)?l.n:0),0), saleBlock = sq>0 && base+totalRub<CONFIG.MIN_WHOLESALE;
-  return {sq,saleBlock,kq,mq,lines,usd,rubL,base:base+totalRub,usdBase:base,opt,extra,gross,disc,bonus,bonusBal,total:Math.round((gross-disc-bonus)*100)/100,qty,qtyRub,rubUnit,totalRub};
+  const driftLines = usd.filter(l=>isDrift(l.it));
+  const driftQty = driftLines.reduce((s,l)=>s+l.n,0);
+  const driftTotal = driftQty*CONFIG.DRIFT.rub;
+  const driftUsd = driftLines.reduce((s,l)=>s+unitPrice(l.it)*l.n,0);
+  const sq = lines.reduce((s,l)=>s+(isSale(l.it)?l.n:0),0), saleBlock = (sq>0||driftQty>0) && base+totalRub<CONFIG.MIN_WHOLESALE;
+  return {sq,saleBlock,kq,mq,lines,usd,rubL,driftQty,driftTotal,driftUsd,base:base+totalRub,usdBase:base,opt,extra,gross,disc,bonus,bonusBal,total:Math.round((gross-disc-bonus)*100)/100,qty,qtyRub,rubUnit,totalRub};
 }
-const sumTxt = c=>money(c.total);
+const sumTxt = c=>{
+  if(!c.driftQty) return money(c.total);
+  if(c.driftQty===c.qty&&!c.bonus) return rub(c.driftTotal);
+  return S.rate?"≈ "+rub(c.driftTotal+rubOf(c.total-c.driftUsd)):money(c.total);
+};
 /* Бонусы за друзей (3% с их заказов): галочка «оплатить бонусами» в корзине */
 function bonusBox(c){
   if(!c.bonusBal) return "";
@@ -665,14 +678,15 @@ function viewCart(){
   if (!c.lines.length) return `<h1>Корзина</h1><div class="empty">Корзина пуста<br><br><button class="big" style="width:auto;padding:12px 22px" data-go="home">Вернуться в каталог</button></div>`;
   return `<h1>Корзина</h1>
   <div class="list">${c.lines.map(l=>`<div class="row"><div class="mini">${bottle(l.it)}</div>
-    <div class="txt"><div>${esc(l.it.name)}${l.it.cat===CONFIG.MINI.cat&&l.it.vol?` · <b>${esc(l.it.vol)}</b>`:""}</div><div>арт. ${l.it.id} · ${isPromo(l.it)?`${money(c.rubUnit)} · акция 62 мл`:`${money(unitPrice(l.it,c.kq,c.mq))}${isSale(l.it)?" · акция −"+salePct(l.it)+"%":isKraft(l.it)?" · акция крафт":isM15(l.it)&&c.mq>=CONFIG.M15.from?" · акция 15,5 мл":""}${c.opt||isSale(l.it)?"":` + ${money(isTester(l.it)?CONFIG.SURCHARGE_TESTER:CONFIG.SURCHARGE_OTHER)}`}`}</div></div>
+    <div class="txt"><div>${esc(l.it.name)}${(l.it.cat===CONFIG.MINI.cat||isDrift(l.it))&&l.it.vol?` · <b>${esc(l.it.vol)}</b>`:""}</div><div>арт. ${l.it.id} · ${isDrift(l.it)?rub(CONFIG.DRIFT.rub):isPromo(l.it)?`${money(c.rubUnit)} · акция 62 мл`:`${money(unitPrice(l.it,c.kq,c.mq))}${isSale(l.it)?" · акция −"+salePct(l.it)+"%":isKraft(l.it)?" · акция крафт":isM15(l.it)&&c.mq>=CONFIG.M15.from?" · акция 15,5 мл":""}${c.opt||isSale(l.it)?"":` + ${money(isTester(l.it)?CONFIG.SURCHARGE_TESTER:CONFIG.SURCHARGE_OTHER)}`}`}</div></div>
     <div class="stepper" style="margin:0"><button data-dec="${l.it.id}" aria-label="Меньше">−</button><span>${l.n}</span><button data-inc="${l.it.id}" aria-label="Больше">+</button></div></div>`).join("")}</div>
   ${c.qtyRub?promoBox():""}${c.kq?kraftBox():""}${c.mq?m15Box():""}
-  ${c.saleBlock?`<div class="note warn"><b>Ваш заказ меньше ${CONFIG.MIN_WHOLESALE} $.</b> Акционные позиции продаются только в заказе от ${CONFIG.MIN_WHOLESALE} $. Добавьте ещё любые позиции из каталога на ${money(CONFIG.MIN_WHOLESALE-c.base)} — и акция начнёт для вас действовать.</div>`:""}
-  ${c.saleBlock||!c.usd.some(l=>!isSale(l.it))?"":c.opt?`<div class="note ok">Сумма от ${CONFIG.MIN_WHOLESALE} $ — действуют оптовые цены.</div>`
+  ${c.saleBlock?`<div class="note warn"><b>Ваш заказ меньше ${CONFIG.MIN_WHOLESALE} $.</b> ${c.driftQty?"Автоароматизаторы DRIFT по оптовой цене и акционные позиции доступны":"Акционные позиции продаются"} только в заказе от ${CONFIG.MIN_WHOLESALE} $. Добавьте ещё любые позиции из каталога на ${money(CONFIG.MIN_WHOLESALE-c.base)} для оформления заказа.</div>`:""}
+  ${c.saleBlock||!c.usd.some(l=>!isSale(l.it)&&!isDrift(l.it))?"":c.opt?`<div class="note ok">Сумма от ${CONFIG.MIN_WHOLESALE} $ — действуют оптовые цены.</div>`
    :`<div class="note warn">До оптовых цен не хватает ${money(CONFIG.MIN_WHOLESALE-c.usdBase)}. Сейчас считается с наценкой: тестеры 25/30/35/40 мл +${CONFIG.SURCHARGE_TESTER} $, остальное +${CONFIG.SURCHARGE_OTHER} $ за штуку. Доберите корзину или оформите по этой цене.</div>`}
   <div class="sum"><div><span>Товаров</span><span>${c.qty} шт.</span></div>
-    ${c.usd.length?`<div><span>По оптовым ценам</span><span>${money(c.usdBase)}</span></div>`:""}
+    ${c.usd.some(l=>!isDrift(l.it))?`<div><span>По оптовым ценам</span><span>${money(c.usdBase-c.driftUsd)}</span></div>`:""}
+    ${c.driftQty?`<div><span>DRIFT: ${c.driftQty} шт × ${rub(CONFIG.DRIFT.rub)}</span><span>${rub(c.driftTotal)}</span></div>`:""}
     ${c.extra?`<div><span>Наценка ниже опта</span><span>+ ${money(c.extra)}</span></div>`:""}
     ${c.qtyRub?`<div><span>Акция 62 мл: ${c.qtyRub} шт × ${money(c.rubUnit)}</span><span>${money(c.totalRub)}</span></div>`:""}
     ${c.bonus?`<div><span>Оплата бонусами</span><span>− ${money(c.bonus)}</span></div>`:""}
@@ -680,7 +694,7 @@ function viewCart(){
     ${lampGift(c)?`<div><span>🎁 Лампа за предоплату</span><span>1 шт. · 0 $</span></div>`:""}
     ${giftSlots(c).length?`<div><span>Подарки: флакон 62 мл</span><span>${giftSlots(c).length} шт. · 0 $</span></div>`:""}
     <div class="total"><span>Итого</span><span>${sumTxt(c)}</span></div>
-    ${S.rate?`<div style="color:var(--muted)"><span>В рублях по курсу ${S.rate}</span><span>${rubTxt(c.total)}</span></div>`:""}</div>
+    ${S.rate&&!c.driftQty?`<div style="color:var(--muted)"><span>В рублях по курсу ${S.rate}</span><span>${rubTxt(c.total)}</span></div>`:""}</div>
   ${bonusBox(c)}${lampCart(c)}${spaCart(c)}${giftBox(c)}
   <form class="form" id="order">
     <label for="f-name">Имя *<input id="f-name" required value="${esc(CUST.name||tgUser().name)}"></label>
@@ -860,13 +874,13 @@ function orderLink(o){
 async function submitOrder(e){
   e.preventDefault();
   const c=calc(), btn=e.target.querySelector("button[type=submit]");
-  if(c.saleBlock||!btn){ toast(`Акция действует при заказе от ${CONFIG.MIN_WHOLESALE} $. Добавьте ещё товаров`); return; }
+  if(c.saleBlock||!btn){ toast(`Оптовая цена доступна при заказе от ${CONFIG.MIN_WHOLESALE} $. Добавьте ещё товаров`); return; }
   if(spaOk(c)&&!spaPicked()){ toast("Выберите аромат подарка — Лаванда или Персик"); const pk=document.querySelector(".spa-pick"); if(pk) pk.scrollIntoView({behavior:"smooth",block:"center"}); return; }
   const spa=spaOk(c)?spaPicked():null;
   keepForm(); const lampOn=lampOk(c), lamp=lampGift(c), pk=isPickup(), fv=id=>{ const el=$("#"+id); return el?el.value.trim():""; };
   const order={ date:new Date().toLocaleString("ru-RU"), customer:{name:$("#f-name").value.trim(),contact:$("#f-phone").value.trim(),city:pk?"🚶 САМОВЫВОЗ ("+CONFIG.PICKUP.city+")":[fv("f-city"),fv("f-tk")].filter(Boolean).join(", "),
-      note:[lamp?(pk?"💳 ПРЕДОПЛАТА (самовывоз) — 🎁 ПОДАРОК: ":"💳 ОПЛАТА ДО СБОРКИ — 🎁 ПОДАРОК: ")+CONFIG.LAMP.name:lampOn?(pk?"Самовывоз, оплата на месте (без лампы)":"Оплата после сборки (без лампы)"):"",spa?"🎁 ПОДАРОК: "+spa.name:"",!pk&&fv("f-fio")?"Получатель: "+fv("f-fio"):"",fv("f-note")].filter(Boolean).join(". "),tg:tgUser()},
-    items:c.lines.map(l=>isPromo(l.it)?({id:l.it.id,name:l.it.name+" (акция 62 мл)",cat:l.it.cat,price:c.rubUnit,qty:l.n}):({id:l.it.id,name:l.it.name+(isSale(l.it)?" ("+l.it.vol+", акция −"+salePct(l.it)+"%)":l.it.cat===CONFIG.MINI.cat&&l.it.vol?" ("+l.it.vol+")":""),cat:l.it.cat,price:unitPrice(l.it,c.kq,c.mq),qty:l.n})).concat(spa?[{id:spa.id,name:"🎁 ПОДАРОК (акция СПА): "+spa.name,cat:"Подарок",price:0,qty:1}]:[]).concat(lamp?[{id:CONFIG.LAMP.id,name:"🎁 ПОДАРОК за предоплату: "+CONFIG.LAMP.name,cat:"Подарок",price:0,qty:1}]:[]), base:c.base, extra:c.extra, total:c.total, qty:c.qty, opt:c.opt,
+      note:[lamp?(pk?"💳 ПРЕДОПЛАТА (самовывоз) — 🎁 ПОДАРОК: ":"💳 ОПЛАТА ДО СБОРКИ — 🎁 ПОДАРОК: ")+CONFIG.LAMP.name:lampOn?(pk?"Самовывоз, оплата на месте (без лампы)":"Оплата после сборки (без лампы)"):"",spa?"🎁 ПОДАРОК: "+spa.name:"",!pk&&fv("f-fio")?"Получатель: "+fv("f-fio"):"",c.driftQty?`DRIFT: ${c.driftQty} шт × ${rub(CONFIG.DRIFT.rub)} = ${rub(c.driftTotal)}${S.rate?` (курс DRIFT: ${S.rate} ₽/$)`:""}`:"",fv("f-note")].filter(Boolean).join(". "),tg:tgUser()},
+    items:c.lines.map(l=>isPromo(l.it)?({id:l.it.id,name:l.it.name+" (акция 62 мл)",cat:l.it.cat,price:c.rubUnit,qty:l.n}):({id:l.it.id,name:l.it.name+(isDrift(l.it)?` (${l.it.vol}, ${rub(CONFIG.DRIFT.rub)}/шт)`:isSale(l.it)?" ("+l.it.vol+", акция −"+salePct(l.it)+"%)":l.it.cat===CONFIG.MINI.cat&&l.it.vol?" ("+l.it.vol+")":""),cat:l.it.cat,price:unitPrice(l.it,c.kq,c.mq),qty:l.n})).concat(spa?[{id:spa.id,name:"🎁 ПОДАРОК (акция СПА): "+spa.name,cat:"Подарок",price:0,qty:1}]:[]).concat(lamp?[{id:CONFIG.LAMP.id,name:"🎁 ПОДАРОК за предоплату: "+CONFIG.LAMP.name,cat:"Подарок",price:0,qty:1}]:[]), base:c.base, extra:c.extra, total:c.total, qty:c.qty, opt:c.opt,
     promoQty:c.qtyRub, promoUnit:c.rubUnit, sumText:sumTxt(c), disc:c.disc, bonus:c.bonus,
     gifts:giftSlots(c).map(sl=>{ const it=ITEMS.find(x=>String(x.id)===String(S.gp[sl.key])); return {type:sl.type,id:it?it.id:"",name:it?it.name:""}; }) };
   order.num=String(Date.now()).slice(-6);

@@ -99,10 +99,14 @@ try{ CAT=catFrom(JSON.parse(localStorage.getItem("catalog")||"[]")); }catch(e){}
 
 function render(o){
   if(!o){ $("#app").innerHTML='<div class="empty">Не удалось прочитать заказ. Откройте его кнопкой из сообщения бота.</div>'; return; }
-  const lines=o.i.map(([id,qty,price,name])=>{ const c=CAT[String(id)]||{}; return {id,qty,price,name:c.name||name||("арт. "+id),vol:c.vol,img:c.img}; });
+  const lines=o.i.map(([id,qty,price,name])=>{ const c=CAT[String(id)]||{}; const fixedRub = /^DRIFT-\d+$/.test(String(id)) ? Number(String(name||"").match(/(\d+) ₽\/шт/)?.[1]) : 0; return {id,qty,price,fixedRub,name:c.name||name||("арт. "+id),vol:c.vol,img:c.img}; });
   const qty=lines.reduce((s,l)=>s+l.qty,0), base=lines.reduce((s,l)=>s+l.qty*l.price,0);
   const total = o.t!=null ? o.t : base+(o.x||0);
+  const fixed = lines.filter(l=>l.fixedRub>0);
+  const fixedTotal = fixed.reduce((s,l)=>s+l.fixedRub*l.qty,0);
   const c=o.c||{};
+  const orderRate = fixedTotal ? Number(String(c.note||"").match(/курс DRIFT: ([0-9.]+) ₽\/\$/)?.[1]) || RATE : RATE;
+  const rubTotal = total*orderRate;
   $("#app").innerHTML=`
   <h1>Заказ${o.n?" №"+esc(o.n):""}</h1>
   <div class="sub">${esc(o.d||"")}</div>
@@ -116,25 +120,25 @@ function render(o){
     <div class="ph">${l.img?`<img src="${esc(l.img)}" alt="" loading="lazy">`:"нет фото"}</div>
     <div class="t"><div class="nm">${esc(l.name)}</div>
       <div class="art">арт. ${esc(l.id)}${l.vol?" · "+esc(l.vol):""}</div>
-      <div class="q">${money(l.price)} × ${l.qty} шт.</div>
-      ${l.qty>1?`<div class="ln">= ${money(l.price*l.qty)}</div>`:""}</div></div>`).join("")}
+      <div class="q">${l.fixedRub?rub(l.fixedRub):money(l.price)} × ${l.qty} шт.</div>
+      ${l.qty>1?`<div class="ln">= ${l.fixedRub?rub(l.fixedRub*l.qty):money(l.price*l.qty)}</div>`:""}</div></div>`).join("")}
   ${o.x?`<div class="note">Сумма ниже опта — к заказу добавлена наценка ${money(o.x)}.</div>`:""}
   <div class="sum">
     <div><span>Позиций</span><span>${lines.length}</span></div>
     <div><span>Всего товаров</span><span>${qty} шт.</span></div>
     ${o.x?`<div><span>По оптовым ценам</span><span>${money(base)}</span></div><div><span>Наценка ниже опта</span><span>+ ${money(o.x)}</span></div>`:""}
     <div class="total"><span>Итоговая стоимость</span><span>${money(total)}</span></div>
-    ${RATE?`<div class="total" style="border:0;padding-top:0"><span>В рублях (курс ${RATE})</span><span>${rub(total*RATE)}</span></div>`:""}
+    ${orderRate?`<div class="total" style="border:0;padding-top:0"><span>В рублях (курс ${orderRate})</span><span>${rub(rubTotal)}</span></div>`:""}
   </div>
   <div class="acts">
     ${contactBtn(c)}
-    ${RATE?`<button class="b" id="copyr">Скопировать накладную в ₽</button>`:""}
+    ${orderRate?`<button class="b" id="copyr">Скопировать накладную в ₽</button>`:""}
     <button class="b l" id="copy">Скопировать список в $</button>
   </div>`;
   if($("#copyr")) $("#copyr").onclick=()=>{
     const txt=`Накладная${o.n?" по заказу №"+o.n:""}${o.d?" от "+o.d:""}\n${[c.name,c.contact].filter(Boolean).join(" ")}${c.city?"\n"+c.city:""}${c.note?"\n"+c.note:""}\n\n`
-      +lines.map((l,k)=>`${k+1}. ${l.name} (арт. ${l.id}) — ${l.qty} шт × ${rub(l.price*RATE)} = ${rub(l.qty*l.price*RATE)}`).join("\n")
-      +`\n\nВсего: ${qty} шт.${o.x?`\nНаценка (заказ ниже 120 $): ${rub(o.x*RATE)}`:""}\nИтого к оплате: ${rub(total*RATE)} (курс ${RATE} ₽/$, ${money(total)})`;
+      +lines.map((l,k)=>`${k+1}. ${l.name} (арт. ${l.id}) — ${l.qty} шт × ${rub(l.fixedRub||l.price*orderRate)} = ${rub(l.qty*(l.fixedRub||l.price*orderRate))}`).join("\n")
+      +`\n\nВсего: ${qty} шт.${o.x?`\nНаценка (заказ ниже 120 $): ${rub(o.x*orderRate)}`:""}\nИтого к оплате: ${rub(rubTotal)} (курс ${orderRate} ₽/$, ${money(total)})`;
     (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast("Накладная в рублях скопирована"),()=>{ prompt("Скопируйте накладную:",txt); });
   };
   $("#copy").onclick=()=>{
