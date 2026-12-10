@@ -4,7 +4,6 @@ import { priceRub, parseMl } from './pricing.mjs';
 
 const API = 'https://script.google.com/macros/s/AKfycbysDIVdkJbYzcfpMO5a8AwE7MOqRdKMN803f0lgjVwKPvRE-rcHGzESyYckJ2-pvYXnhg/exec?action=catalog';
 const DESC = 'https://belinskogo245-lgtm.github.io/shop/desc.json';
-const HIDE_CATS = new Set(['Оригинальный парфюм AD']);
 const inStock = value => {
   const text = String(value ?? '').trim().toLowerCase();
   return !!text && !['нет', '0', 'false', 'no', '-', 'нет в наличии'].includes(text);
@@ -24,7 +23,7 @@ try { descriptions = await getJson(DESC); } catch {}
 const items = [];
 for (const row of source.items) {
   const [id, category, name, volume, usd, stock, photo, description] = row;
-  if (!name || !(Number(usd) > 0) || HIDE_CATS.has(category)) continue;
+  if (!name || !(Number(usd) > 0)) continue;
   const volumeMl = parseMl(volume) || parseMl(name);
   const price = priceRub({ usd, rate: source.rate, category, volume, name });
   const images = String(photo || '').split(/[,\s]+/).filter(url => /^https:\/\//.test(url));
