@@ -1,0 +1,30 @@
+name: Irina Parfum catalog sync
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'irina-parfum/scripts/**'
+      - '.github/workflows/irina-catalog.yml'
+permissions:
+  contents: write
+concurrency:
+  group: irina-parfum-catalog
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build catalog from GSM
+        run: node irina-parfum/scripts/build-catalog.mjs
+      - name: Commit catalog if changed
+        run: |
+          git config user.name "catalog-bot"
+          git config user.email "catalog-bot@users.noreply.github.com"
+          git add irina-parfum/catalog.json
+          git diff --cached --quiet || (git commit -m "Irina catalog: automatic sync" && git push)
