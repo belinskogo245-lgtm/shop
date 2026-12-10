@@ -41,7 +41,7 @@ export function surcharge({ category = '', volume = 0, name = '' }) {
     if (/тестер 100 мл турция/.test(cat) && ml === 100) return 350;
   }
   if (ml === 30 && !/араб/.test(cat)) return 200;
-  if (ml === 75) return 0; // 75 мл оставлены по базовой GSM-цене, пока наценка не задана
+  if (ml === 75) return tester ? 0 : 1000; // На все обычные духи 75 мл +1000 ₽; селективные уже получили эту прибавку выше.
   return 0;
 }
 export function priceRub({ usd, rate, category = '', volume = '', name = '' }) {
