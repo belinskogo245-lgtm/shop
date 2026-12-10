@@ -26,6 +26,7 @@ export function surcharge({ category = '', volume = 0, name = '' }) {
   if (/арабские духи 30 мл/.test(cat)) return ml === 30 ? 400 : 0;
   if (/арабская парфюмерия/.test(cat) && ml === 100) return 1000;
 
+  if (/акция 62 мл|тестеры 62 мл/.test(cat) && ml === 62) return 200;
   const tester = /тестер/.test(cat) || /акция тестеры/.test(cat);
   if (tester) {
     if (ml === 67) return 400;
