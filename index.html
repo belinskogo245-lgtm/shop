@@ -304,17 +304,26 @@ const store = {
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
+const RETIRED_ARTICLES = new Set(["5309","253847","253848","253849","253850","253851","253852","253853","253854","253855","253856","253857","253860","253861","253862","253863","253864"]);
+const cartReselectText = "Артикулы этих товаров уточнены. Добавьте нужные позиции из каталога заново.";
 let ITEMS = [], CATS = [];
 const S = { view:"home", cat:"Главная", q:"", inStock:false, sort:"", shown:CONFIG.PAGE,
   cart: store.get("cart",{}), orders: store.get("orders",[]),
   me: null, gp: store.get("gp",{}), rate: store.get("rate",0), rateDate: store.get("rateDate",""), partners: null };
 
+const retiredCartLines = Object.keys(S.cart).filter(id=>RETIRED_ARTICLES.has(id));
+if (retiredCartLines.length) {
+  retiredCartLines.forEach(id=>delete S.cart[id]);
+  store.set("cart",S.cart);
+  store.set("cartArticlesChanged",true);
+}
+function cartArticlesNotice(){return store.get("cartArticlesChanged",false)?`<p class="empty" role="status">${cartReselectText} <button class="big" type="button" style="width:auto;padding:8px 14px" data-cart-notice="1">Понятно</button></p>`:"";}
 /* «нет», «0», «false», пусто — нет в наличии */
 const inStock = v=>{ if(typeof v==="boolean") return v; const t=String(v??"").trim().toLowerCase(); return !!t && !["нет","0","false","no","-","нет в наличии"].includes(t); };
 function norm(rows){
   return rows.map(r=>{ const imgs=String(r[6]||"").split(/[,\s]+/).filter(u=>/^https?:/.test(u));
     return {id:r[0],cat:r[1],name:r[2],vol:r[3]||"",price:+r[4],stock:inStock(r[5]),img:imgs[0]||"",imgs,desc:String(r[7]||"").trim()}; })
-    .filter(x=>x.name && x.price>0 && !HIDE_CATS.includes(x.cat));
+    .filter(x=>x.name && x.price>0 && !HIDE_CATS.includes(x.cat) && !RETIRED_ARTICLES.has(String(x.id)));
 }
 /* скрытые вкладки: товары остаются в таблице, но в мини-аппе не показываются */
 const HIDE_CATS = ["Оригинальный парфюм AD"];
@@ -667,8 +676,8 @@ function bonusBox(c){
 let CUST = store.get("cust",{});
 function viewCart(){
   const c = calc();
-  if (!c.lines.length) return `<h1>Корзина</h1><div class="empty">Корзина пуста<br><br><button class="big" style="width:auto;padding:12px 22px" data-go="home">Вернуться в каталог</button></div>`;
-  return `<h1>Корзина</h1>
+  if (!c.lines.length) return `<h1>Корзина</h1>${cartArticlesNotice()}<div class="empty">Корзина пуста<br><br><button class="big" style="width:auto;padding:12px 22px" data-go="home">Вернуться в каталог</button></div>`;
+  return `<h1>Корзина</h1>${cartArticlesNotice()}
   <div class="list">${c.lines.map(l=>`<div class="row"><div class="mini">${bottle(l.it)}</div>
     <div class="txt"><div>${esc(l.it.name)}${(l.it.cat===CONFIG.MINI.cat||isDrift(l.it))&&l.it.vol?` · <b>${esc(l.it.vol)}</b>`:""}</div><div>арт. ${l.it.id} · ${isDrift(l.it)?money(unitPrice(l.it,c.kq,c.mq)):isPromo(l.it)?`${money(c.rubUnit)} · акция 62 мл`:`${money(unitPrice(l.it,c.kq,c.mq))}${isSale(l.it)?" · акция −"+salePct(l.it)+"%":isKraft(l.it)?" · акция крафт":isM15(l.it)&&c.mq>=CONFIG.M15.from?" · акция 15,5 мл":""}${c.opt||isSale(l.it)?"":` + ${money(isTester(l.it)?CONFIG.SURCHARGE_TESTER:CONFIG.SURCHARGE_OTHER)}`}`}</div></div>
     <div class="stepper" style="margin:0"><button data-dec="${l.it.id}" aria-label="Меньше">−</button><span>${l.n}</span><button data-inc="${l.it.id}" aria-label="Больше">+</button></div></div>`).join("")}</div>
@@ -897,9 +906,10 @@ document.addEventListener("click",e=>{
   const inv=e.target.closest("[data-inv]");
   if(inv&&S.adminOrders&&S.adminOrders.rows){ const o=S.adminOrders.rows[+inv.dataset.inv], txt=invoiceRub(o,S.adminOrders.rate||S.rate);
     (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast("Накладная в рублях скопирована"),()=>prompt("Скопируйте накладную:",txt)); return; }
-  const t=e.target.closest("[data-go],[data-cat],[data-inc],[data-dec],[data-open],#more,#filt"); if(!t) return;
+  const t=e.target.closest("[data-go],[data-cat],[data-inc],[data-dec],[data-open],[data-cart-notice],#more,#filt"); if(!t) return;
   if(t.dataset.open){ openProduct(t.dataset.open); return; }
-  if(t.dataset.go){ closeProduct(); S.view=t.dataset.go; render(); window.scrollTo(0,0); }
+  if(t.dataset.cartNotice){ store.set("cartArticlesChanged",false); render(); }
+  else if(t.dataset.go){ closeProduct(); S.view=t.dataset.go; render(); window.scrollTo(0,0); }
   else if(t.dataset.cat){ S.cat=t.dataset.cat; S.shown=CONFIG.PAGE; render(); }
   else if(t.dataset.inc){ setCart(t.dataset.inc,1); }
   else if(t.dataset.dec){ setCart(t.dataset.dec,-1); }
