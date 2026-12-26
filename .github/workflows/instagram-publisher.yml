@@ -1,0 +1,62 @@
+name: Instagram publisher (isolated)
+on:
+  pull_request:
+    paths:
+      - 'instagram-publisher/**'
+      - '.github/workflows/instagram-publisher.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Read-only preflight or one scheduled tick'
+        type: choice
+        options: [preflight, tick]
+        default: preflight
+  schedule:
+    - cron: '15,20,35,50 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: aromaopt-instagram-publisher
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_publisher
+        working-directory: instagram-publisher
+  publisher:
+    needs: test
+    if: github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'preflight' || vars.IG_PUBLISH_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 12
+    env:
+      META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+      META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+      META_API_VERSION: ${{ vars.META_API_VERSION }}
+      META_GRAPH_HOST: ${{ vars.META_GRAPH_HOST || 'graph.instagram.com' }}
+      PUBLISH_ENABLED: ${{ vars.IG_PUBLISH_ENABLED }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: github.event_name == 'workflow_dispatch' && inputs.mode == 'preflight'
+        run: python instagram-publisher/publisher.py --preflight
+      - if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'tick')
+        uses: actions/checkout@v4
+        with:
+          ref: instagram-publisher-state
+          path: publisher-state
+      - if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'tick')
+        run: |
+          python -m pip install 'Pillow==11.3.0'
+          git -C publisher-state config user.name 'github-actions[bot]'
+          git -C publisher-state config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python instagram-publisher/publisher.py --state publisher-state
