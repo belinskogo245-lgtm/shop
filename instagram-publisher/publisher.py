@@ -17,15 +17,15 @@ def stamp(now): return now.astimezone(dt.timezone.utc).isoformat()
 def parse(value): return dt.datetime.fromisoformat(value.replace("Z","+00:00"))
 def story_slot(now):
     local = now.astimezone(TZ)
-    return local.replace(hour=local.hour//2*2).strftime("%Y-%m-%dT%H")
+    return local.strftime("%Y-%m-%dT%H")
 def reel_slot(now):
     local = now.astimezone(TZ)
     return local.replace(hour=local.hour//4*4).strftime("%Y-%m-%dT%H")
 def due(now, kind):
     local = now.astimezone(TZ)
-    period = 2 if kind=="story" else 4
+    period = 1 if kind=="story" else 4
     return local.minute >= (15 if kind=="story" else 20) or local.hour%period!=0
-def story_budget(active, remaining, already): return max(0,min(3-already,40-active,remaining))
+def story_budget(active, remaining, already): return max(0,min(1-already,40-active,remaining-2))
 def stock(v): return str(v or "").strip().lower() not in ("","нет","0","false","no","-","нет в наличии")
 def catalog_rows(rows, retired=()):
     seen=set()
@@ -204,7 +204,7 @@ def run(graph,journal,now):
     if due(now,"reel"):
         slot=current["reel"]; queue=journal.data.get("reels",[])
         used=any(r["kind"]=="reel" and r["slot"]==slot and r["phase"]=="confirmed" for r in records.values())
-        if not used and remain:
+        if not used and remain>2:
             latest=graph.latest_reel()
             if now-latest>=dt.timedelta(hours=4):
                 next_reel=next((x for x in queue if x.get("approved") is True and x["key"] not in records),None)
@@ -215,7 +215,7 @@ def run(graph,journal,now):
                 except Stop as e: print("::warning::Reel pending:",e)
     if due(now,"story"):
         slot=current["story"]; stories=graph.active_stories(); active=len(stories); remain=graph.remaining()
-        recent=sum(now-parse(x["timestamp"])<dt.timedelta(hours=2) for x in stories)
+        recent=sum(now-parse(x["timestamp"])<dt.timedelta(hours=1) for x in stories)
         count=sum(r["kind"]=="story" and r["slot"]==slot and r["phase"]=="confirmed" for r in records.values())
         count=max(count,recent)
         if story_budget(active,remain,count):

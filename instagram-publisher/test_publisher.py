@@ -24,9 +24,9 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(self.slot,"2026-12-26T16"); self.assertTrue(due(self.now,"reel"))
         self.assertEqual(reel_slot(self.now+dt.timedelta(hours=3)),"2026-12-26T16")
         self.assertEqual(reel_slot(self.now+dt.timedelta(hours=4)),"2026-12-26T20")
-        self.assertEqual(story_slot(self.now+dt.timedelta(hours=1)),"2026-12-26T16")
+        self.assertEqual(story_slot(self.now+dt.timedelta(hours=1)),"2026-12-26T17")
         self.assertEqual(story_slot(self.now+dt.timedelta(hours=2)),"2026-12-26T18")
-        self.assertTrue(due(self.now+dt.timedelta(hours=1,minutes=-20),"story"))
+        self.assertFalse(due(self.now+dt.timedelta(hours=1,minutes=-20),"story"))
         self.assertFalse(due(self.now+dt.timedelta(minutes=-20),"story"))
         self.assertFalse(due(self.now+dt.timedelta(minutes=-20),"reel"))
     def test_stock_and_dedupe(self):
@@ -35,7 +35,9 @@ class PublisherTests(unittest.TestCase):
     def test_budget(self):
         self.assertEqual(story_budget(39,9,0),1)
         self.assertEqual(story_budget(40,9,0),0)
-        self.assertEqual(story_budget(0,2,0),2)
+        self.assertEqual(story_budget(0,2,0),0)
+        self.assertEqual(story_budget(0,3,0),1)
+        self.assertEqual(story_budget(0,9,1),0)
         self.assertEqual(story_budget(0,9,3),0)
     def test_publish_checkpoints_and_no_repeat(self):
         self.assertTrue(execute(self.a,self.s,"story",self.item,self.slot,self.now))
