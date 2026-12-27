@@ -22,7 +22,13 @@ class PublisherTests(unittest.TestCase):
         self.s=State(); self.a=API(); self.item={"key":"story:42","sku":"42"}
     def test_slot(self):
         self.assertEqual(self.slot,"2026-12-26T16"); self.assertTrue(due(self.now,"reel"))
-        self.assertEqual(reel_slot(self.now+dt.timedelta(hours=1)),"2026-12-26T16")
+        self.assertEqual(reel_slot(self.now+dt.timedelta(hours=3)),"2026-12-26T16")
+        self.assertEqual(reel_slot(self.now+dt.timedelta(hours=4)),"2026-12-26T20")
+        self.assertEqual(story_slot(self.now+dt.timedelta(hours=1)),"2026-12-26T16")
+        self.assertEqual(story_slot(self.now+dt.timedelta(hours=2)),"2026-12-26T18")
+        self.assertTrue(due(self.now+dt.timedelta(hours=1,minutes=-20),"story"))
+        self.assertFalse(due(self.now+dt.timedelta(minutes=-20),"story"))
+        self.assertFalse(due(self.now+dt.timedelta(minutes=-20),"reel"))
     def test_stock_and_dedupe(self):
         rows=[[1,"cat","x","10",2,True,"https://example.org/a.jpg"],[1,"cat","x","10",2,True,"https://example.org/a.jpg"],[2,"cat","y","10",2,"нет","https://example.org/b.jpg"],[3,"Оригинальный парфюм AD","z","10",2,True,"https://example.org/c.jpg"],[4,"cat","z","10",2,True,"https://example.org/c.jpg"]]
         self.assertEqual([x["sku"] for x in catalog_rows(rows,{"4"})],["1"])
