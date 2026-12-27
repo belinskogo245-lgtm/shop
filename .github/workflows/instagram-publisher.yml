@@ -1,5 +1,10 @@
 name: Instagram publisher (isolated)
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'instagram-publisher/**'
+      - '.github/workflows/instagram-publisher.yml'
   pull_request:
     paths:
       - 'instagram-publisher/**'
@@ -29,9 +34,27 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest -v test_publisher
         working-directory: instagram-publisher
+  preflight_on_update:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    env:
+      META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+      META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+      META_API_VERSION: ${{ vars.META_API_VERSION }}
+      META_GRAPH_HOST: ${{ vars.META_GRAPH_HOST || 'graph.instagram.com' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python instagram-publisher/publisher.py --preflight
   publisher:
     needs: test
-    if: github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'preflight' || vars.IG_PUBLISH_ENABLED == 'true')
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'preflight') || ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'tick')) && vars.IG_PUBLISH_ENABLED == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: write
